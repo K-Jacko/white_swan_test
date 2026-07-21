@@ -3,7 +3,8 @@ from pathlib import Path
 import cv2
 
 def main() -> None:
-    video_path = Path("../input/nimbus.mp4")
+    PROJECT_ROOT = Path(__file__).resolve().parent.parent
+    video_path = PROJECT_ROOT / "input" / "nimbus.mp4"
 
     if not video_path.exists():
         raise FileNotFoundError(f"Video Not found: {video_path.resolve()}")
