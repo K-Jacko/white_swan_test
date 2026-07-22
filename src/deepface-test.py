@@ -2,7 +2,11 @@ from deepface import DeepFace
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-IMAGE_PATH = PROJECT_ROOT / "refs" / "harry-potter" / "harry1.png"
+REFERENCE_ROOT = PROJECT_ROOT / "refs"
+IMAGE_PATH = REFERENCE_ROOT / "harry-potter" / "harry1.png"
+
+MODEL_NAME = "Facenet512"
+DETECTION_BACKEND = "retinaface"
 
 def main() -> None:
     if not IMAGE_PATH.exists():
@@ -10,8 +14,8 @@ def main() -> None:
 
     result = DeepFace.represent(
         img_path = str(IMAGE_PATH),
-        detector_backend = "retinaface",
-        model_name = "Facenet512"
+        detector_backend = MODEL_NAME,
+        model_name = DETECTION_BACKEND
     )
 
     print(type(result))
