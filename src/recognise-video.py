@@ -10,16 +10,19 @@ from deepface import DeepFace
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 DATABASE_PATH = PROJECT_ROOT / "reference_database.json"
-INPUT_VIDEO_PATH = PROJECT_ROOT / "input" / "shorter-nimbus.mp4"
-OUTPUT_VIDEO_PATH = PROJECT_ROOT / "recognised_video.mp4"
+INPUT_VIDEO_PATH = PROJECT_ROOT / "input" / "nimbus.mp4"
+OUTPUT_VIDEO_PATH = PROJECT_ROOT / "recognised_nimbus.mp4"
 
 MODEL_NAME = "Facenet512"
 DETECTOR_BACKEND = "retinaface"
 MATCH_THRESHOLD = 0.35
+PROCESS_EVERY_N_FRAMES = 5
+
 
 def load_reference_database() -> dict[str, list[list[float]]]:
     with DATABASE_PATH.open("r", encoding="utf-8") as file:
         return json.load(file)
+
 
 def draw_recognition_result(
     image,
@@ -161,40 +164,52 @@ def main() -> None:
 
             frame_number += 1
 
-            try:
-                detected_faces = DeepFace.represent(
-                    img_path=frame,
-                    model_name=MODEL_NAME,
-                    detector_backend=DETECTOR_BACKEND,
-                    enforce_detection=False,
-                )
+            should_process = (
+                (frame_number - 1)
+                % PROCESS_EVERY_N_FRAMES
+                == 0
+            )
 
-                for face in detected_faces:
-                    embedding = face["embedding"]
-                    area = face["facial_area"]
-
-                    name, distance = recognise_face(
-                        embedding,
-                        database,
+            if should_process:
+                try:
+                    detected_faces = DeepFace.represent(
+                        img_path=frame,
+                        model_name=MODEL_NAME,
+                        detector_backend=DETECTOR_BACKEND,
+                        enforce_detection=False,
                     )
 
-                    draw_recognition_result(
-                        frame,
-                        area,
-                        name,
-                        distance,
-                    )
+                    for face in detected_faces:
+                        name, distance = recognise_face(
+                            face["embedding"],
+                            database,
+                        )
 
-            except Exception as error:
-                print(
-                    f"Could not process frame {frame_number}: {error}"
-                )
+                        if name == "Unknown":
+                            continue
+
+                        draw_recognition_result(
+                            frame,
+                            face["facial_area"],
+                            name,
+                            distance,
+                        )
+
+                except Exception as error:
+                    print(
+                        f"\nCould not process frame "
+                        f"{frame_number}: {error}"
+                    )
 
             writer.write(frame)
 
+            progress = (frame_number / total_frames) * 100
+
             print(
-                f"\rProcessed frame {frame_number}/{total_frames}",
+                f"\rProgress: {progress:6.2f}% | "
+                f"Frame {frame_number}/{total_frames}",
                 end="",
+                flush=True,
             )
 
     finally:
