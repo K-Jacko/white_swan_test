@@ -4,6 +4,7 @@ import json
 
 import cv2
 import numpy as np
+import subprocess
 from deepface import DeepFace
 
 
@@ -11,7 +12,9 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 DATABASE_PATH = PROJECT_ROOT / "reference_database.json"
 INPUT_VIDEO_PATH = PROJECT_ROOT / "input" / "nimbus.mp4"
-OUTPUT_VIDEO_PATH = PROJECT_ROOT / "recognised_nimbus.mp4"
+OUTPUT_VIDEO_NAME = "processed_nimbus.mp4"
+OUTPUT_DIR_PATH = PROJECT_ROOT / "output"
+OUTPUT_VIDEO_PATH = OUTPUT_DIR_PATH / OUTPUT_VIDEO_NAME
 
 MODEL_NAME = "Facenet512"
 DETECTOR_BACKEND = "retinaface"
@@ -156,6 +159,8 @@ def main() -> None:
     start_time = perf_counter()
 
     try:
+        last_recognised_results = []
+
         while True:
             success, frame = capture.read()
 
@@ -165,12 +170,12 @@ def main() -> None:
             frame_number += 1
 
             should_process = (
-                (frame_number - 1)
-                % PROCESS_EVERY_N_FRAMES
-                == 0
+                    (frame_number - 1) % PROCESS_EVERY_N_FRAMES == 0
             )
 
             if should_process:
+                new_results = []
+
                 try:
                     detected_faces = DeepFace.represent(
                         img_path=frame,
@@ -188,18 +193,29 @@ def main() -> None:
                         if name == "Unknown":
                             continue
 
-                        draw_recognition_result(
-                            frame,
-                            face["facial_area"],
-                            name,
-                            distance,
+                        new_results.append(
+                            {
+                                "name": name,
+                                "distance": distance,
+                                "area": face["facial_area"],
+                            }
                         )
+
+                    last_recognised_results = new_results
 
                 except Exception as error:
                     print(
                         f"\nCould not process frame "
                         f"{frame_number}: {error}"
                     )
+
+            for result in last_recognised_results:
+                draw_recognition_result(
+                    frame,
+                    result["area"],
+                    result["name"],
+                    result["distance"],
+                )
 
             writer.write(frame)
 
@@ -221,6 +237,25 @@ def main() -> None:
     print()
     print(f"Finished in {elapsed:.2f} seconds")
     print(f"Saved video to: {OUTPUT_VIDEO_PATH}")
+
+    audio_output = OUTPUT_DIR_PATH / f"with_audio_{OUTPUT_VIDEO_NAME}"
+
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-y",
+            "-i", str(OUTPUT_VIDEO_PATH),
+            "-i", str(INPUT_VIDEO_PATH),
+            "-c:v", "copy",
+            "-c:a", "aac",
+            "-map", "0:v:0",
+            "-map", "1:a:0",
+            str(audio_output),
+        ],
+        check=True,
+    )
+
+    print(f"Saved video with audio to: {audio_output}")
 
 
 if __name__ == "__main__":
