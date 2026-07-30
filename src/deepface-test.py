@@ -14,8 +14,8 @@ def main() -> None:
 
     result = DeepFace.represent(
         img_path = str(IMAGE_PATH),
-        detector_backend = MODEL_NAME,
-        model_name = DETECTION_BACKEND
+        detector_backend = DETECTION_BACKEND,
+        model_name = MODEL_NAME
     )
 
     print(type(result))
